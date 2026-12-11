@@ -7,8 +7,8 @@ import {
 import { isApiResponse, requireApiUser } from "../../../lib/auth";
 import { getSql } from "../../../lib/db";
 
-function isValidEmail(email) {
-  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+function isValidUsername(username) {
+  return username.length <= 64 && /^[a-z0-9._-]+$/.test(username);
 }
 
 export async function PATCH(request) {
@@ -29,7 +29,7 @@ export async function PATCH(request) {
     }
 
     body = {
-      email: typeof form.get("email") === "string" ? form.get("email").trim().toLowerCase() : "",
+      username: typeof form.get("username") === "string" ? form.get("username").trim().toLowerCase() : "",
       currentPassword: typeof form.get("currentPassword") === "string" ? form.get("currentPassword") : "",
       password: typeof form.get("password") === "string" ? form.get("password") : "",
     };
@@ -56,12 +56,12 @@ export async function PATCH(request) {
     return invalidInputResponse("Data profil tidak valid.");
   }
 
-  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
   const currentPassword = typeof body.currentPassword === "string" ? body.currentPassword : "";
   const password = typeof body.password === "string" ? body.password : "";
 
-  if (!isValidEmail(email)) {
-    return invalidInputResponse("Masukkan alamat email yang valid.");
+  if (!isValidUsername(username)) {
+    return invalidInputResponse("Nama pengguna hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung (maksimal 64 karakter).");
   }
 
   if (!currentPassword) {
@@ -103,22 +103,22 @@ export async function PATCH(request) {
     if (avatarUrl) {
       [updatedUser] = await sql`
         UPDATE users
-        SET email = ${email},
+        SET username = ${username},
             password_hash = COALESCE(${passwordHash}::text, password_hash),
             avatar_url = ${avatarUrl}::text,
             updated_at = NOW()
         WHERE id = ${account.id}::uuid
-        RETURNING id, email, role, avatar_url AS "avatarUrl", is_active AS "isActive",
+        RETURNING id, username, role, avatar_url AS "avatarUrl", is_active AS "isActive",
                   created_at AS "createdAt", updated_at AS "updatedAt"
       `;
     } else {
       [updatedUser] = await sql`
         UPDATE users
-        SET email = ${email},
+        SET username = ${username},
             password_hash = COALESCE(${passwordHash}::text, password_hash),
             updated_at = NOW()
         WHERE id = ${account.id}::uuid
-        RETURNING id, email, role, avatar_url AS "avatarUrl", is_active AS "isActive",
+        RETURNING id, username, role, avatar_url AS "avatarUrl", is_active AS "isActive",
                   created_at AS "createdAt", updated_at AS "updatedAt"
       `;
     }

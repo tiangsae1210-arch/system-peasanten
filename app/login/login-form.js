@@ -6,7 +6,7 @@ import { apiRequest } from "../../lib/api-client";
 import { Eye, EyeOff, LockKeyhole } from "lucide-react";
 
 export default function LoginForm() {
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
@@ -20,7 +20,7 @@ export default function LoginForm() {
     try {
       await apiRequest("/api/auth/login", {
         method: "POST",
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ username, password }),
       });
       window.location.replace("/dashboard");
     } catch (loginError) {
@@ -49,15 +49,16 @@ export default function LoginForm() {
 
         <form onSubmit={submitLogin} className="space-y-5">
           <label className="block text-sm font-medium text-slate-700">
-            Email
+            Nama pengguna
             <input
               required
-              type="email"
+              type="text"
               autoComplete="username"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              maxLength={64}
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
               className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-              placeholder="nama@pesantren.id"
+              placeholder="Masukkan nama pengguna"
             />
           </label>
 
@@ -104,7 +105,7 @@ export default function LoginForm() {
         </form>
 
         <p className="mt-6 text-center text-xs leading-5 text-slate-400">
-          Masuk menggunakan email dan kata sandi akun yang telah dibuat oleh superadmin.
+          Masuk menggunakan nama pengguna dan kata sandi akun yang telah dibuat oleh superadmin.
         </p>
       </section>
     </main>

@@ -6,8 +6,8 @@ import {
 import { isApiResponse, requireApiUser } from "../../../../lib/auth";
 import { getSql } from "../../../../lib/db";
 
-function isValidEmail(email) {
-  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+function isValidUsername(username) {
+  return username.length <= 64 && /^[a-z0-9._-]+$/.test(username);
 }
 
 export async function PATCH(request, { params }) {
@@ -38,25 +38,25 @@ export async function PATCH(request, { params }) {
 
   const role = body.role;
   const isActive = body.isActive;
-  const email = body.email === undefined
+  const username = body.username === undefined
     ? undefined
-    : typeof body.email === "string"
-      ? body.email.trim().toLowerCase()
+    : typeof body.username === "string"
+      ? body.username.trim().toLowerCase()
       : "";
 
   if (role !== undefined && !["admin", "user"].includes(role)) {
     return invalidInputResponse("Role hanya dapat berupa admin atau user.");
   }
 
-  if (email !== undefined && !isValidEmail(email)) {
-    return invalidInputResponse("Masukkan alamat email yang valid.");
+  if (username !== undefined && !isValidUsername(username)) {
+    return invalidInputResponse("Nama pengguna hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung (maksimal 64 karakter).");
   }
 
   if (isActive !== undefined && typeof isActive !== "boolean") {
     return invalidInputResponse("Status akun tidak valid.");
   }
 
-  if (role === undefined && isActive === undefined && email === undefined) {
+  if (role === undefined && isActive === undefined && username === undefined) {
     return invalidInputResponse("Tidak ada perubahan yang dikirim.");
   }
 
@@ -64,13 +64,13 @@ export async function PATCH(request, { params }) {
     const sql = getSql();
     const [updatedUser] = await sql`
       UPDATE users
-      SET email = COALESCE(${email ?? null}, email),
+      SET username = COALESCE(${username ?? null}, username),
           role = COALESCE(${role ?? null}, role),
           is_active = COALESCE(${isActive ?? null}, is_active),
           updated_at = NOW()
       WHERE id = ${id}::uuid
         AND role <> 'superadmin'
-      RETURNING id, email, role, is_active AS "isActive", created_at AS "createdAt"
+      RETURNING id, username, role, is_active AS "isActive", created_at AS "createdAt"
     `;
 
     if (!updatedUser) {

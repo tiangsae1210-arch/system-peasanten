@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarDays, Camera, KeyRound, Mail, ShieldCheck, UserCircle } from "lucide-react";
+import { CalendarDays, Camera, KeyRound, ShieldCheck, UserCircle } from "lucide-react";
 import Sidebar from "../components/sidebar";
 import { usePesantrenData } from "../components/pesantren-data-provider";
 
@@ -14,7 +14,7 @@ const roleLabels = {
 
 export default function Profile() {
   const { currentUser, refreshSession } = usePesantrenData();
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -42,9 +42,9 @@ export default function Profile() {
     setIsSubmitting(true);
 
     try {
-      const updatedEmail = (email || currentUser?.email || "").trim().toLowerCase();
+      const updatedUsername = (username || currentUser?.username || "").trim().toLowerCase();
       const form = new FormData();
-      form.append("email", updatedEmail);
+      form.append("username", updatedUsername);
       form.append("currentPassword", currentPassword);
       if (newPassword) form.append("password", newPassword);
       if (avatar) form.append("avatar", avatar);
@@ -58,7 +58,7 @@ export default function Profile() {
         throw new Error(responseBody.error || "Profil gagal diperbarui.");
       }
       await refreshSession();
-      setEmail(updatedEmail);
+      setUsername(updatedUsername);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -155,7 +155,7 @@ export default function Profile() {
                   className="hidden"
                 />
               </label>
-              <h2 className="mt-4 font-bold text-slate-800">{currentUser?.email || "-"}</h2>
+              <h2 className="mt-4 font-bold text-slate-800">{currentUser?.username || "-"}</h2>
               <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
                 <ShieldCheck size={14} />
                 {roleLabels[currentUser?.role] || currentUser?.role || "-"}
@@ -164,10 +164,10 @@ export default function Profile() {
 
             <div className="mt-6 space-y-4 border-t border-slate-100 pt-5">
               <div className="flex items-start gap-3">
-                <Mail size={17} className="mt-0.5 text-slate-400" />
+                <UserCircle size={17} className="mt-0.5 text-slate-400" />
                 <div>
-                  <p className="text-[11px] uppercase tracking-wide text-slate-400">Email</p>
-                  <p className="mt-1 break-all text-sm text-slate-700">{currentUser?.email || "-"}</p>
+                  <p className="text-[11px] uppercase tracking-wide text-slate-400">Nama pengguna</p>
+                  <p className="mt-1 break-all text-sm text-slate-700">{currentUser?.username || "-"}</p>
                 </div>
               </div>
               <div className="flex items-start gap-3">
@@ -194,14 +194,14 @@ export default function Profile() {
             </h2>
             <form onSubmit={saveProfile} className="mt-5 max-w-xl space-y-5">
               <label className="block text-xs font-medium text-slate-700">
-                Email
+                Nama pengguna
                 <input
                   required
-                  type="email"
-                  maxLength={254}
-                  autoComplete="email"
-                  value={email || currentUser?.email || ""}
-                  onChange={(event) => setEmail(event.target.value)}
+                  type="text"
+                  maxLength={64}
+                  autoComplete="username"
+                  value={username || currentUser?.username || ""}
+                  onChange={(event) => setUsername(event.target.value)}
                   className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
                 />
               </label>

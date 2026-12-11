@@ -7,8 +7,8 @@ import {
 import { isApiResponse, requireApiUser } from "../../../lib/auth";
 import { getSql } from "../../../lib/db";
 
-function isValidEmail(email) {
-  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+function isValidUsername(username) {
+  return username.length <= 64 && /^[a-z0-9._-]+$/.test(username);
 }
 
 function isValidPassword(password) {
@@ -27,7 +27,7 @@ export async function GET() {
   try {
     const sql = getSql();
     const users = await sql`
-      SELECT id, email, role, is_active AS "isActive", created_at AS "createdAt"
+      SELECT id, username, role, is_active AS "isActive", created_at AS "createdAt"
       FROM users
       ORDER BY created_at ASC
     `;
@@ -55,12 +55,12 @@ export async function POST(request) {
     return invalidInputResponse("Data pengguna tidak valid.");
   }
 
-  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
   const password = typeof body.password === "string" ? body.password : "";
   const role = typeof body.role === "string" ? body.role : "";
 
-  if (!isValidEmail(email)) {
-    return invalidInputResponse("Masukkan alamat email yang valid.");
+  if (!isValidUsername(username)) {
+    return invalidInputResponse("Nama pengguna hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung (maksimal 64 karakter).");
   }
 
   if (!isValidPassword(password)) {
@@ -75,9 +75,9 @@ export async function POST(request) {
     const passwordHash = await bcrypt.hash(password, 12);
     const sql = getSql();
     const [createdUser] = await sql`
-      INSERT INTO users (email, password_hash, role)
-      VALUES (${email}, ${passwordHash}, ${role})
-      RETURNING id, email, role, is_active AS "isActive", created_at AS "createdAt"
+      INSERT INTO users (username, password_hash, role)
+      VALUES (${username}, ${passwordHash}, ${role})
+      RETURNING id, username, role, is_active AS "isActive", created_at AS "createdAt"
     `;
 
     return Response.json({ user: createdUser }, { status: 201 });

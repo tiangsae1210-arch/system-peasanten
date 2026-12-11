@@ -144,7 +144,8 @@ CREATE INDEX IF NOT EXISTS student_permissions_date_idx
 -- role menentukan hak akses: superadmin, admin, atau user.
 CREATE TABLE IF NOT EXISTS users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  email TEXT NOT NULL UNIQUE,
+  username TEXT,
+  email TEXT,
   password_hash TEXT,
   role TEXT NOT NULL CHECK (role IN ('superadmin', 'admin', 'user')),
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -154,14 +155,55 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS username TEXT,
+  ADD COLUMN IF NOT EXISTS email TEXT,
   ADD COLUMN IF NOT EXISTS password_hash TEXT,
   ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE,
   ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
+-- Beri akun lama nama pengguna dari bagian email sebelum @.
+-- Jika nama yang sama dipakai lebih dari sekali, tambahkan suffix ID agar unik.
+WITH legacy_users AS (
+  SELECT
+    id,
+    COALESCE(
+      NULLIF(
+        LEFT(
+          REGEXP_REPLACE(LOWER(SPLIT_PART(COALESCE(email, ''), '@', 1)), '[^a-z0-9._-]', '_', 'g'),
+          40
+        ),
+        ''
+      ),
+      'user'
+    ) AS base_username
+  FROM users
+  WHERE username IS NULL OR BTRIM(username) = ''
+),
+ranked_users AS (
+  SELECT
+    id,
+    base_username,
+    COUNT(*) OVER (PARTITION BY base_username) AS name_count
+  FROM legacy_users
+)
+UPDATE users AS account
+SET username = CASE
+  WHEN ranked_users.name_count = 1 THEN ranked_users.base_username
+  ELSE LEFT(ranked_users.base_username, 30) || '_' ||
+       REPLACE(ranked_users.id::TEXT, '-', '')
+END
+FROM ranked_users
+WHERE account.id = ranked_users.id;
+
 ALTER TABLE users
+  ALTER COLUMN username SET NOT NULL,
+  ALTER COLUMN email DROP NOT NULL,
   ALTER COLUMN password_hash DROP NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_idx
+  ON users (LOWER(username));
 
 -- PENGATURAN KONTAK PESANTREN
 -- Hanya ada satu baris pengaturan; nilai awal diisi dengan data kosong/default.

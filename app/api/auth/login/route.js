@@ -20,27 +20,27 @@ export async function POST(request) {
   }
 
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return invalidInputResponse("Email dan kata sandi wajib diisi.");
+    return invalidInputResponse("Nama pengguna dan kata sandi wajib diisi.");
   }
 
-  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
   const password = typeof body.password === "string" ? body.password : "";
 
   if (
-    !email ||
+    !username ||
     !password ||
-    email.length > 254 ||
+    username.length > 64 ||
     Buffer.byteLength(password, "utf8") > 72
   ) {
-    return invalidInputResponse("Email atau kata sandi tidak valid.");
+    return invalidInputResponse("Nama pengguna atau kata sandi tidak valid.");
   }
 
   try {
     const sql = getSql();
     const [user] = await sql`
-      SELECT id, email, password_hash, role, is_active AS "isActive"
+      SELECT id, username, password_hash, role, is_active AS "isActive"
       FROM users
-      WHERE email = ${email}
+      WHERE lower(username) = ${username}
       LIMIT 1
     `;
     const passwordMatches = await bcrypt.compare(
@@ -50,7 +50,7 @@ export async function POST(request) {
 
     if (!user || !user.isActive || !passwordMatches) {
       return Response.json(
-        { error: "Email atau kata sandi salah." },
+        { error: "Nama pengguna atau kata sandi salah." },
         { status: 401 },
       );
     }
@@ -67,7 +67,7 @@ export async function POST(request) {
     });
 
     return Response.json({
-      user: { id: user.id, email: user.email, role: user.role },
+      user: { id: user.id, username: user.username, role: user.role },
     });
   } catch (error) {
     return apiErrorResponse(error, "Failed to sign in");

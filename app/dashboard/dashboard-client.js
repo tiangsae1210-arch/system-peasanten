@@ -218,12 +218,12 @@ export default function DashboardClient({ today: todayValue }) {
                   />
                 ) : (
                   <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-700 text-sm font-bold text-white">
-                    {(currentUser?.email?.[0] ?? "U").toUpperCase()}
+                    {(currentUser?.username?.[0] ?? "U").toUpperCase()}
                   </span>
                 )}
                 <span className="hidden sm:block">
                   <span className="block max-w-40 truncate text-sm font-semibold text-slate-800">
-                    {currentUser?.email ?? "Pengguna"}
+                    {currentUser?.username ?? "Pengguna"}
                   </span>
                   <span className="block text-xs text-slate-500">
                     {currentUser?.role === "superadmin"
@@ -239,7 +239,7 @@ export default function DashboardClient({ today: todayValue }) {
                 <div className="absolute right-0 top-12 z-30 w-56 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
                   <div className="border-b border-slate-100 px-3 py-2 sm:hidden">
                     <p className="truncate text-xs font-semibold text-slate-700">
-                      {currentUser?.email ?? "Pengguna"}
+                      {currentUser?.username ?? "Pengguna"}
                     </p>
                     <p className="mt-0.5 text-[10px] text-slate-500">
                       {currentUser?.role === "superadmin" ? "Superadmin" : currentUser?.role}

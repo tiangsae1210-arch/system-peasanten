@@ -7,14 +7,14 @@ import { Pencil, Plus, Shield, Trash2, UserRound, Users, X } from "lucide-react"
 
 export default function PenggunaPage() {
   const [users, setUsers] = useState([]);
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("user");
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
-  const [editEmail, setEditEmail] = useState("");
+  const [editUsername, setEditUsername] = useState("");
   const [editRole, setEditRole] = useState("user");
   const [editIsActive, setEditIsActive] = useState(true);
   const [error, setError] = useState("");
@@ -54,10 +54,10 @@ export default function PenggunaPage() {
     try {
       const { user } = await apiRequest("/api/users", {
         method: "POST",
-        body: JSON.stringify({ email, password, role }),
+        body: JSON.stringify({ username, password, role }),
       });
       setUsers((current) => [...current, user]);
-      setEmail("");
+      setUsername("");
       setPassword("");
       setNotice("Akun berhasil dibuat.");
     } catch (createError) {
@@ -71,7 +71,7 @@ export default function PenggunaPage() {
     setError("");
     setNotice("");
     setEditingUser(user);
-    setEditEmail(user.email);
+    setEditUsername(user.username);
     setEditRole(user.role);
     setEditIsActive(user.isActive);
   }
@@ -88,7 +88,7 @@ export default function PenggunaPage() {
       const { user } = await apiRequest(`/api/users/${encodeURIComponent(editingUser.id)}`, {
         method: "PATCH",
         body: JSON.stringify({
-          email: editEmail,
+          username: editUsername,
           role: editRole,
           isActive: editIsActive,
         }),
@@ -106,7 +106,7 @@ export default function PenggunaPage() {
   }
 
   async function deleteUser(user) {
-    if (!window.confirm(`Hapus akun ${user.email}? Tindakan ini tidak dapat dibatalkan.`)) {
+    if (!window.confirm(`Hapus akun ${user.username}? Tindakan ini tidak dapat dibatalkan.`)) {
       return;
     }
 
@@ -158,14 +158,14 @@ export default function PenggunaPage() {
           </h2>
           <form onSubmit={createUser} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <label className="text-xs font-medium text-slate-700">
-              Email
+              Nama pengguna
               <input
                 required
-                type="email"
-                maxLength={254}
-                autoComplete="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
+                type="text"
+                maxLength={64}
+                autoComplete="username"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
                 className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
               />
             </label>
@@ -225,7 +225,7 @@ export default function PenggunaPage() {
               <table className="w-full min-w-[700px] text-left text-xs">
                 <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
                   <tr>
-                    <th className="px-5 py-3">Email</th>
+                    <th className="px-5 py-3">Nama pengguna</th>
                     <th className="px-4 py-3">Role</th>
                     <th className="px-4 py-3">Status</th>
                     <th className="px-5 py-3 text-right">Aksi</th>
@@ -237,7 +237,7 @@ export default function PenggunaPage() {
 
                     return (
                       <tr key={user.id}>
-                        <td className="px-5 py-3 font-medium text-slate-800">{user.email}</td>
+                        <td className="px-5 py-3 font-medium text-slate-800">{user.username}</td>
                         <td className="px-4 py-3">
                           {isSuperadmin ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-purple-50 px-2.5 py-1 font-semibold text-purple-700">
@@ -261,7 +261,7 @@ export default function PenggunaPage() {
                               <button
                                 type="button"
                                 onClick={() => beginEdit(user)}
-                                aria-label={`Edit akun ${user.email}`}
+                                aria-label={`Edit akun ${user.username}`}
                                 title="Edit akun"
                                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700"
                               >
@@ -270,7 +270,7 @@ export default function PenggunaPage() {
                               <button
                                 type="button"
                                 onClick={() => void deleteUser(user)}
-                                aria-label={`Hapus akun ${user.email}`}
+                                aria-label={`Hapus akun ${user.username}`}
                                 title="Hapus akun"
                                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-100 text-red-500 transition-colors hover:bg-red-50 hover:text-red-700"
                               >
@@ -309,7 +309,7 @@ export default function PenggunaPage() {
                     Edit akun
                   </h2>
                   <p className="mt-1 text-xs text-slate-500">
-                    Perbarui email, hak akses, atau status akun.
+                    Perbarui nama pengguna, hak akses, atau status akun.
                   </p>
                 </div>
                 <button
@@ -324,14 +324,14 @@ export default function PenggunaPage() {
               </div>
               <form onSubmit={saveUserEdit} className="space-y-4">
                 <label className="block text-xs font-medium text-slate-700">
-                  Email
+                  Nama pengguna
                   <input
                     required
-                    type="email"
-                    maxLength={254}
-                    autoComplete="email"
-                    value={editEmail}
-                    onChange={(event) => setEditEmail(event.target.value)}
+                    type="text"
+                    maxLength={64}
+                    autoComplete="username"
+                    value={editUsername}
+                    onChange={(event) => setEditUsername(event.target.value)}
                     className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
                   />
                 </label>

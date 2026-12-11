@@ -157,11 +157,11 @@ export default function Sidebar() {
                 />
               ) : (
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-700">
-                  {currentUser.email?.[0]?.toUpperCase() || "U"}
+                  {currentUser.username?.[0]?.toUpperCase() || "U"}
                 </span>
               )}
               <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-slate-700">{currentUser.email}</p>
+                <p className="truncate text-xs font-semibold text-slate-700">{currentUser.username}</p>
                 <p className="mt-0.5 text-[10px] text-slate-500">
                   {currentUser.role === "superadmin"
                     ? "Superadmin"

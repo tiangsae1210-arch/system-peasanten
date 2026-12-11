@@ -13,7 +13,6 @@ import {
   Eye,
   Plus,
   Trash2,
-  UserPlus,
   Users,
   X,
 } from "lucide-react";
@@ -29,6 +28,7 @@ export default function DashboardClient({ today: todayValue }) {
   const {
     students,
     violations,
+    permissions,
     canEdit,
     currentUser,
     isLoading,
@@ -65,7 +65,6 @@ export default function DashboardClient({ today: todayValue }) {
   }
 
   const activeCount = students.filter((student) => student.status === "Aktif").length;
-  const newCount = students.filter((student) => student.isNew).length;
   const inactiveCount = students.filter((student) => student.status === "Tidak Aktif").length;
   const currentMonthKey = today ? getLocalDateString(today).slice(0, 7) : "";
   const currentMonthViolations = violations.filter(
@@ -299,10 +298,10 @@ export default function DashboardClient({ today: todayValue }) {
               iconStyle: "bg-emerald-50 text-emerald-600",
             },
             {
-              title: "Santri Baru",
-              value: newCount,
-              note: "Ditambahkan selama sesi ini",
-              icon: UserPlus,
+              title: "Santri Izin",
+              value: permissions.length,
+              note: "Total catatan dari menu perizinan",
+              icon: CalendarDays,
               iconStyle: "bg-blue-50 text-blue-600",
             },
             {

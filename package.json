@@ -17,7 +17,8 @@
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-pdf": "^11.1.0"
+    "react-pdf": "^11.1.0",
+    "read-excel-file": "^9.3.26"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

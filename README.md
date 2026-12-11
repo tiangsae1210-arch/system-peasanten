@@ -23,6 +23,10 @@ Aplikasi pengelolaan data santri, perizinan, dan catatan pelanggaran berbasis Ne
 
 Buka [http://localhost:3000](http://localhost:3000) dan masuk memakai akun superadmin tadi. Semua akun masuk menggunakan nama pengguna dan kata sandi. Superadmin dapat membuat akun `admin` (dapat mengubah data santri dan pelanggaran) atau `user` (hanya dapat melihat informasi), mengubah nama pengguna dan role, menonaktifkan, atau menghapus akun dari menu **Pengguna**.
 
+## Import data santri
+
+Di halaman **Data Santri**, admin dan superadmin dapat mengunduh template CSV yang bisa dibuka di Excel, lalu mengimpor file `.csv` atau `.xlsx`. Kolom wajib: `NIS`, `Nama Santri`, `Jenjang`, dan `Kamar`; `Status` bersifat opsional dan otomatis diisi `Aktif` jika kosong. Jenjang harus `MTs` atau `MA`, sedangkan status harus `Aktif` atau `Tidak Aktif`. Maksimal 500 baris per impor. Baris tidak valid dan NIS duplikat dilewati serta ditampilkan sebelum konfirmasi; data santri yang sudah ada tidak ditimpa. Simpan NIS sebagai teks di Excel jika perlu mempertahankan angka nol di depan.
+
 ## Akses dan keamanan
 
 - Semua halaman aplikasi dan API data memerlukan login.
@@ -35,6 +39,7 @@ Buka [http://localhost:3000](http://localhost:3000) dan masuk memakai akun super
 
 - `POST /api/auth/login` (nama pengguna/kata sandi), `GET /api/auth/session`, `POST /api/auth/logout`
 - `GET /api/students`; `POST /api/students` (admin/superadmin)
+- `POST /api/students/import` (admin/superadmin, maksimal 500 santri)
 - `PUT /api/students/:nis`, `DELETE /api/students/:nis` (admin/superadmin)
 - `GET /api/violations`; `POST /api/violations` (admin/superadmin)
 - `DELETE /api/violations/:id` (admin/superadmin)

@@ -1,12 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Sidebar from "../components/sidebar";
 import { usePesantrenData } from "../components/pesantren-data-provider";
+import { apiRequest } from "../../lib/api-client";
 import {
   ChevronDown,
+  Download,
   Eye,
+  FileSpreadsheet,
   ImagePlus,
   LoaderCircle,
   Pencil,
@@ -14,8 +17,12 @@ import {
   Search,
   Trash2,
   Users,
+  Upload,
   X,
 } from "lucide-react";
+
+const MAX_IMPORT_ROWS = 500;
+const MAX_IMPORT_FILE_SIZE = 5 * 1024 * 1024;
 
 const emptyStudent = {
   name: "",
@@ -25,6 +32,82 @@ const emptyStudent = {
   status: "Aktif",
   photoUrl: "",
 };
+
+function normalizeHeader(value) {
+  return String(value ?? "")
+    .replace(/^\uFEFF/, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let insideQuotes = false;
+
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+
+    if (character === '"') {
+      if (insideQuotes && text[index + 1] === '"') {
+        cell += '"';
+        index += 1;
+      } else if (insideQuotes) {
+        insideQuotes = false;
+      } else if (cell.length === 0) {
+        insideQuotes = true;
+      } else {
+        cell += character;
+      }
+    } else if (character === "," && !insideQuotes) {
+      row.push(cell);
+      cell = "";
+    } else if ((character === "\n" || character === "\r") && !insideQuotes) {
+      if (character === "\r" && text[index + 1] === "\n") index += 1;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = "";
+    } else {
+      cell += character;
+    }
+  }
+
+  if (insideQuotes) {
+    throw new Error("Format CSV tidak valid: tanda kutip belum ditutup.");
+  }
+
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell);
+    rows.push(row);
+  }
+
+  return rows;
+}
+
+function getCellText(value) {
+  if (value === null || value === undefined) {
+    return "";
+  }
+
+  return String(value).trim();
+}
+
+function normalizeLevel(value) {
+  const level = value.trim().toLowerCase();
+  if (level === "mts") return "MTs";
+  if (level === "ma") return "MA";
+  return "";
+}
+
+function normalizeStatus(value) {
+  const status = value.trim().toLowerCase();
+  if (!status || status === "aktif") return "Aktif";
+  if (["tidak aktif", "nonaktif"].includes(status)) return "Tidak Aktif";
+  return "";
+}
 
 function getStudentInitials(name) {
   return name
@@ -47,6 +130,7 @@ export default function Santri() {
     updateStudent,
     deleteStudent: removeStudent,
   } = usePesantrenData();
+  const importInputRef = useRef(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("Semua");
   const [levelFilter, setLevelFilter] = useState("Semua");
@@ -58,6 +142,11 @@ export default function Santri() {
   const [isReadingPhoto, setIsReadingPhoto] = useState(false);
   const [actionError, setActionError] = useState("");
   const [selectedStudent, setSelectedStudent] = useState(null);
+  const [isReadingImport, setIsReadingImport] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [importError, setImportError] = useState("");
+  const [importNotice, setImportNotice] = useState("");
+  const [importPreview, setImportPreview] = useState(null);
 
   const filteredStudents = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -176,6 +265,164 @@ export default function Santri() {
     }
   }
 
+  async function handleImportFile(event) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+
+    setImportError("");
+    setImportNotice("");
+    setImportPreview(null);
+
+    const fileName = file.name.toLowerCase();
+    if (!fileName.endsWith(".xlsx") && !fileName.endsWith(".csv")) {
+      setImportError("Pilih file Excel .xlsx atau .csv.");
+      return;
+    }
+    if (file.size > MAX_IMPORT_FILE_SIZE) {
+      setImportError("Ukuran file maksimal 5 MB.");
+      return;
+    }
+
+    setIsReadingImport(true);
+    try {
+      let rows;
+      if (fileName.endsWith(".csv")) {
+        rows = parseCsv(await file.text());
+      } else {
+        const { readSheet } = await import("read-excel-file/browser");
+        rows = await readSheet(file, { parseNumber: (value) => value });
+      }
+      const headerRowIndex = rows.findIndex((row) => row.some((cell) => getCellText(cell)));
+
+      if (headerRowIndex < 0) {
+        throw new Error("File Excel kosong.");
+      }
+
+      const headers = rows[headerRowIndex].map(normalizeHeader);
+      const columnIndexes = {
+        nis: headers.findIndex((header) => ["nis", "nomorinduksantri"].includes(header)),
+        name: headers.findIndex((header) => ["namasantri", "nama", "namalengkap"].includes(header)),
+        level: headers.findIndex((header) => ["jenjang", "tingkat", "level"].includes(header)),
+        room: headers.findIndex((header) => ["kamar", "ruang"].includes(header)),
+        status: headers.findIndex((header) => header === "status"),
+      };
+      const missingColumns = ["nis", "name", "level", "room"].filter(
+        (column) => columnIndexes[column] < 0,
+      );
+      if (missingColumns.length > 0) {
+        throw new Error(
+          "Kolom wajib tidak ditemukan. Gunakan template: NIS, Nama Santri, Jenjang, Kamar, Status.",
+        );
+      }
+
+      const validStudents = [];
+      const skippedRows = [];
+      const knownNis = new Set(students.map((student) => student.nis));
+      const fileNis = new Set();
+      let nonEmptyRows = 0;
+
+      for (let rowIndex = headerRowIndex + 1; rowIndex < rows.length; rowIndex += 1) {
+        const row = rows[rowIndex];
+        if (!row.some((cell) => getCellText(cell))) continue;
+
+        nonEmptyRows += 1;
+        const excelRow = rowIndex + 1;
+        if (nonEmptyRows > MAX_IMPORT_ROWS) {
+          throw new Error(`Maksimal ${MAX_IMPORT_ROWS} baris santri per file.`);
+        }
+
+        const nis = getCellText(row[columnIndexes.nis]);
+        const name = getCellText(row[columnIndexes.name]);
+        const level = normalizeLevel(getCellText(row[columnIndexes.level]));
+        const room = getCellText(row[columnIndexes.room]);
+        const rawStatus = columnIndexes.status < 0
+          ? ""
+          : getCellText(row[columnIndexes.status]);
+        const status = normalizeStatus(rawStatus);
+
+        let problem = "";
+        if (!nis || !name || !room) {
+          problem = "NIS, nama, dan kamar wajib diisi.";
+        } else if (nis.length > 100 || name.length > 200 || room.length > 100) {
+          problem = "NIS, nama, atau kamar terlalu panjang.";
+        } else if (!level) {
+          problem = "Jenjang harus MTs atau MA.";
+        } else if (!status) {
+          problem = "Status harus Aktif atau Tidak Aktif.";
+        } else if (knownNis.has(nis)) {
+          problem = `NIS ${nis} sudah terdaftar; baris dilewati.`;
+        } else if (fileNis.has(nis)) {
+          problem = `NIS ${nis} duplikat di file; baris dilewati.`;
+        }
+
+        if (problem) {
+          skippedRows.push({ row: excelRow, message: problem });
+          continue;
+        }
+
+        fileNis.add(nis);
+        validStudents.push({ nis, name, level, room, status });
+      }
+
+      if (nonEmptyRows === 0) {
+        throw new Error("Tidak ada baris data santri setelah judul kolom.");
+      }
+
+      setImportPreview({
+        fileName: file.name,
+        students: validStudents,
+        skippedRows,
+      });
+    } catch (error) {
+      setImportError(error.message || "File Excel tidak dapat dibaca.");
+    } finally {
+      setIsReadingImport(false);
+    }
+  }
+
+  async function importStudents() {
+    if (!importPreview?.students.length || isImporting) return;
+
+    setIsImporting(true);
+    setImportError("");
+    setImportNotice("");
+    try {
+      const result = await apiRequest("/api/students/import", {
+        method: "POST",
+        body: JSON.stringify({ students: importPreview.students }),
+      });
+      const refreshed = await refreshData();
+      setImportPreview(null);
+
+      const duplicateMessage = result.duplicates.length
+        ? ` ${result.duplicates.length} NIS duplikat dilewati.`
+        : "";
+      setImportNotice(
+        refreshed
+          ? `${result.imported} santri berhasil diimpor.${duplicateMessage}`
+          : `Impor selesai (${result.imported} santri), tetapi daftar belum berhasil diperbarui. Muat ulang data untuk melihat hasilnya.`,
+      );
+    } catch (error) {
+      setImportError(error.message);
+    } finally {
+      setIsImporting(false);
+    }
+  }
+
+  function downloadImportTemplate() {
+    const content = "\uFEFFNIS,Nama Santri,Jenjang,Kamar,Status\r\n";
+    const file = new Blob([content], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "template-import-santri.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const pageError = actionError || dataError || importError;
+
   return (
     <div className="min-h-screen bg-[#f2faf7]">
       <Sidebar />
@@ -193,20 +440,50 @@ export default function Santri() {
             </div>
           </div>
           {canEdit && (
-            <button
-              type="button"
-              onClick={() => openStudentForm()}
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
-            >
-              <Plus size={15} />
-              Tambah Santri
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={downloadImportTemplate}
+                className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-white px-3 py-2.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-50"
+              >
+                <Download size={15} />
+                Template CSV (Excel)
+              </button>
+              <button
+                type="button"
+                onClick={() => importInputRef.current?.click()}
+                disabled={isReadingImport || isImporting}
+                className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-white px-3 py-2.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-50 disabled:cursor-wait disabled:opacity-60"
+              >
+                {isReadingImport ? <LoaderCircle size={15} className="animate-spin" /> : <FileSpreadsheet size={15} />}
+                {isReadingImport ? "Membaca Excel..." : "Import Excel"}
+              </button>
+              <input
+                ref={importInputRef}
+                type="file"
+                accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+                onChange={handleImportFile}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => openStudentForm()}
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
+              >
+                <Plus size={15} />
+                Tambah Santri
+              </button>
+            </div>
           )}
         </header>
 
-        {(dataError || actionError) && (
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-            <p>{actionError || dataError}</p>
+        {(pageError || importNotice) && (
+          <div className={`mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 text-sm ${
+            pageError
+              ? "border-red-200 bg-red-50 text-red-800"
+              : "border-emerald-200 bg-emerald-50 text-emerald-800"
+          }`}>
+            <p role={pageError ? "alert" : "status"}>{pageError || importNotice}</p>
             {dataError && (
               <button
                 type="button"
@@ -381,6 +658,86 @@ export default function Santri() {
           </div>
         </section>
       </main>
+
+      {canEdit && importPreview && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/40 p-4">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="student-import-title"
+            className="w-full max-w-xl rounded-2xl bg-white p-5 shadow-xl sm:p-6"
+          >
+            <div className="mb-4 flex items-start justify-between gap-4">
+              <div>
+                <h2 id="student-import-title" className="text-lg font-bold text-emerald-800">
+                  Pratinjau import santri
+                </h2>
+                <p className="mt-1 break-all text-xs text-slate-500">{importPreview.fileName}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setImportPreview(null)}
+                disabled={isImporting}
+                aria-label="Tutup pratinjau import"
+                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="mb-4 grid grid-cols-2 gap-3 text-center text-xs sm:grid-cols-3">
+              <div className="rounded-lg bg-emerald-50 p-3">
+                <strong className="block text-lg text-emerald-700">{importPreview.students.length}</strong>
+                Siap diimpor
+              </div>
+              <div className="rounded-lg bg-amber-50 p-3">
+                <strong className="block text-lg text-amber-700">{importPreview.skippedRows.length}</strong>
+                Akan dilewati
+              </div>
+            </div>
+
+            <p className="mb-3 text-xs leading-5 text-slate-600">
+              Baris yang dilewati mencakup data tidak valid dan NIS duplikat. Data lama tidak akan ditimpa.
+              Jika NIS memiliki angka nol di depan, pastikan kolom NIS disimpan sebagai teks di Excel.
+            </p>
+            {importPreview.skippedRows.length > 0 && (
+              <div className="mb-4 max-h-40 overflow-y-auto rounded-lg border border-amber-100 bg-amber-50/50 p-3">
+                <ul className="space-y-1.5 text-xs text-amber-900">
+                  {importPreview.skippedRows.slice(0, 10).map((item) => (
+                    <li key={`${item.row}-${item.message}`}>Baris {item.row}: {item.message}</li>
+                  ))}
+                  {importPreview.skippedRows.length > 10 && (
+                    <li className="font-semibold">
+                      Dan {importPreview.skippedRows.length - 10} baris lainnya.
+                    </li>
+                  )}
+                </ul>
+              </div>
+            )}
+
+            {importError && <p role="alert" className="mb-3 text-xs text-red-600">{importError}</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setImportPreview(null)}
+                disabled={isImporting}
+                className="rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => void importStudents()}
+                disabled={isImporting || importPreview.students.length === 0}
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isImporting ? <LoaderCircle size={14} className="animate-spin" /> : <Upload size={14} />}
+                {isImporting ? "Mengimpor..." : "Impor santri"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       {canEdit && isFormOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/40 p-4">

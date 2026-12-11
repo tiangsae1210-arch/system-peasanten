@@ -14,6 +14,7 @@ const roleLabels = {
 
 export default function Profile() {
   const { currentUser, refreshSession } = usePesantrenData();
+  const canChangeCredentials = currentUser?.role === "superadmin";
   const [username, setUsername] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -29,7 +30,7 @@ export default function Profile() {
     setError("");
     setNotice("");
 
-    if (newPassword && newPassword !== confirmPassword) {
+    if (canChangeCredentials && newPassword && newPassword !== confirmPassword) {
       setError("Konfirmasi kata sandi baru tidak sama.");
       return;
     }
@@ -42,11 +43,12 @@ export default function Profile() {
     setIsSubmitting(true);
 
     try {
-      const updatedUsername = (username || currentUser?.username || "").trim().toLowerCase();
       const form = new FormData();
-      form.append("username", updatedUsername);
       form.append("currentPassword", currentPassword);
-      if (newPassword) form.append("password", newPassword);
+      if (canChangeCredentials) {
+        form.append("username", (username || currentUser?.username || "").trim().toLowerCase());
+        if (newPassword) form.append("password", newPassword);
+      }
       if (avatar) form.append("avatar", avatar);
 
       const result = await fetch("/api/profile", {
@@ -58,7 +60,9 @@ export default function Profile() {
         throw new Error(responseBody.error || "Profil gagal diperbarui.");
       }
       await refreshSession();
-      setUsername(updatedUsername);
+      if (canChangeCredentials) {
+        setUsername((username || currentUser?.username || "").trim().toLowerCase());
+      }
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -193,48 +197,56 @@ export default function Profile() {
               Pengaturan akun
             </h2>
             <form onSubmit={saveProfile} className="mt-5 max-w-xl space-y-5">
-              <label className="block text-xs font-medium text-slate-700">
-                Nama pengguna
-                <input
-                  required
-                  type="text"
-                  maxLength={64}
-                  autoComplete="username"
-                  value={username || currentUser?.username || ""}
-                  onChange={(event) => setUsername(event.target.value)}
-                  className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-                />
-              </label>
+              {canChangeCredentials ? (
+                <>
+                  <label className="block text-xs font-medium text-slate-700">
+                    Nama pengguna
+                    <input
+                      required
+                      type="text"
+                      maxLength={64}
+                      autoComplete="username"
+                      value={username || currentUser?.username || ""}
+                      onChange={(event) => setUsername(event.target.value)}
+                      className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                    />
+                  </label>
 
-              <div className="border-t border-slate-100 pt-5">
-                <p className="mb-3 text-xs font-semibold text-slate-700">Ganti kata sandi</p>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="block text-xs font-medium text-slate-700">
-                    Kata sandi baru
-                    <input
-                      type="password"
-                      minLength={12}
-                      maxLength={72}
-                      autoComplete="new-password"
-                      value={newPassword}
-                      onChange={(event) => setNewPassword(event.target.value)}
-                      className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-                    />
-                  </label>
-                  <label className="block text-xs font-medium text-slate-700">
-                    Konfirmasi kata sandi
-                    <input
-                      type="password"
-                      minLength={12}
-                      maxLength={72}
-                      autoComplete="new-password"
-                      value={confirmPassword}
-                      onChange={(event) => setConfirmPassword(event.target.value)}
-                      className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-                    />
-                  </label>
-                </div>
-              </div>
+                  <div className="border-t border-slate-100 pt-5">
+                    <p className="mb-3 text-xs font-semibold text-slate-700">Ganti kata sandi</p>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="block text-xs font-medium text-slate-700">
+                        Kata sandi baru
+                        <input
+                          type="password"
+                          minLength={12}
+                          maxLength={72}
+                          autoComplete="new-password"
+                          value={newPassword}
+                          onChange={(event) => setNewPassword(event.target.value)}
+                          className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                        />
+                      </label>
+                      <label className="block text-xs font-medium text-slate-700">
+                        Konfirmasi kata sandi
+                        <input
+                          type="password"
+                          minLength={12}
+                          maxLength={72}
+                          autoComplete="new-password"
+                          value={confirmPassword}
+                          onChange={(event) => setConfirmPassword(event.target.value)}
+                          className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <p className="rounded-lg bg-slate-50 px-3 py-2.5 text-xs text-slate-600">
+                  Hanya superadmin yang dapat mengubah nama pengguna dan kata sandi.
+                </p>
+              )}
 
               <label className="block text-xs font-medium text-slate-700">
                 Kata sandi saat ini

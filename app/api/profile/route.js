@@ -28,8 +28,9 @@ export async function PATCH(request) {
       return invalidJsonResponse();
     }
 
+    const formUsername = form.get("username");
     body = {
-      username: typeof form.get("username") === "string" ? form.get("username").trim().toLowerCase() : "",
+      username: typeof formUsername === "string" ? formUsername.trim().toLowerCase() : undefined,
       currentPassword: typeof form.get("currentPassword") === "string" ? form.get("currentPassword") : "",
       password: typeof form.get("password") === "string" ? form.get("password") : "",
     };
@@ -56,12 +57,27 @@ export async function PATCH(request) {
     return invalidInputResponse("Data profil tidak valid.");
   }
 
-  const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
+  const username = body.username === undefined
+    ? undefined
+    : typeof body.username === "string"
+      ? body.username.trim().toLowerCase()
+      : "";
   const currentPassword = typeof body.currentPassword === "string" ? body.currentPassword : "";
   const password = typeof body.password === "string" ? body.password : "";
 
-  if (!isValidUsername(username)) {
+  if ((username !== undefined || password) && currentUser.role !== "superadmin") {
+    return Response.json(
+      { error: "Hanya superadmin yang dapat mengubah nama pengguna atau kata sandi." },
+      { status: 403 },
+    );
+  }
+
+  if (username !== undefined && !isValidUsername(username)) {
     return invalidInputResponse("Nama pengguna hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung (maksimal 64 karakter).");
+  }
+
+  if (!avatarUrl && username === undefined && !password) {
+    return invalidInputResponse("Tidak ada perubahan yang dikirim.");
   }
 
   if (!currentPassword) {
@@ -103,7 +119,7 @@ export async function PATCH(request) {
     if (avatarUrl) {
       [updatedUser] = await sql`
         UPDATE users
-        SET username = ${username},
+        SET username = COALESCE(${username ?? null}, username),
             password_hash = COALESCE(${passwordHash}::text, password_hash),
             avatar_url = ${avatarUrl}::text,
             updated_at = NOW()
@@ -114,7 +130,7 @@ export async function PATCH(request) {
     } else {
       [updatedUser] = await sql`
         UPDATE users
-        SET username = ${username},
+        SET username = COALESCE(${username ?? null}, username),
             password_hash = COALESCE(${passwordHash}::text, password_hash),
             updated_at = NOW()
         WHERE id = ${account.id}::uuid

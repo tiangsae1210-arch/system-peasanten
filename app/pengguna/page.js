@@ -194,6 +194,7 @@ export default function PenggunaPage() {
               >
                 <option value="user">User — hanya melihat</option>
                 <option value="admin">Admin — dapat mengubah data</option>
+                <option value="superadmin">Super Admin — dapat mengelola semua akun</option>
               </select>
             </label>
             <div className="flex items-end">
@@ -344,6 +345,7 @@ export default function PenggunaPage() {
                   >
                     <option value="user">User — hanya melihat</option>
                     <option value="admin">Admin — dapat mengubah data</option>
+                    <option value="superadmin">Super Admin — dapat mengelola semua akun</option>
                   </select>
                 </label>
                 <label className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-3 text-xs font-medium text-slate-700">

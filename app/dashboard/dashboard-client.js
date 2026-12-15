@@ -287,7 +287,7 @@ export default function DashboardClient({ today: todayValue }) {
 
         <section
           aria-label="Ringkasan data pesantren"
-          className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
         >
           {[
             {
@@ -324,15 +324,15 @@ export default function DashboardClient({ today: todayValue }) {
             return (
               <div
                 key={item.title}
-                className="flex items-center justify-between rounded-xl border border-emerald-100 bg-white p-5 shadow-sm"
+                className="flex items-center justify-between rounded-xl border border-emerald-100 bg-white p-3 shadow-sm sm:p-5"
               >
-                <div>
-                  <p className="text-xs text-slate-500">{item.title}</p>
-                  <p className="mt-1 text-2xl font-bold text-slate-800">{item.value}</p>
-                  <p className="mt-1 text-[11px] text-emerald-600">{item.note}</p>
+                <div className="min-w-0">
+                  <p className="text-[11px] text-slate-500 sm:text-xs">{item.title}</p>
+                  <p className="mt-1 text-xl font-bold text-slate-800 sm:text-2xl">{item.value}</p>
+                  <p className="mt-1 text-[10px] text-emerald-600 sm:text-[11px]">{item.note}</p>
                 </div>
-                <span className={`flex h-11 w-11 items-center justify-center rounded-xl ${item.iconStyle}`}>
-                  <Icon size={21} />
+                <span className={`ml-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11 ${item.iconStyle}`}>
+                  <Icon size={18} />
                 </span>
               </div>
             );

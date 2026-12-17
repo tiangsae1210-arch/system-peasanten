@@ -15,6 +15,7 @@ import {
 import Sidebar from "../components/sidebar";
 import { usePesantrenData } from "../components/pesantren-data-provider";
 import { apiRequest } from "../../lib/api-client";
+import { isValidPhoneNumber, normalizePhoneNumber } from "../../lib/phone";
 
 const emptyContact = {
   name: "",
@@ -27,13 +28,13 @@ const emptyContact = {
 };
 
 function phoneHref(phone) {
-  const digits = phone.replace(/[^\d+]/g, "");
-  return digits ? `tel:${digits}` : null;
+  const digits = normalizePhoneNumber(phone);
+  return isValidPhoneNumber(digits) && digits ? `tel:+${digits}` : null;
 }
 
 function whatsappHref(phone) {
-  const digits = phone.replace(/\D/g, "");
-  return digits ? `https://wa.me/${digits}` : null;
+  const digits = normalizePhoneNumber(phone);
+  return isValidPhoneNumber(digits) && digits ? `https://wa.me/${digits}` : null;
 }
 
 export default function HubungiKami() {
@@ -174,6 +175,7 @@ export default function HubungiKami() {
                   <input
                     type={type}
                     maxLength={field === "mapsUrl" ? 1000 : 254}
+                    placeholder={field === "phone" ? "Contoh: 081234567890 atau 6281234567890" : undefined}
                     value={draft[field]}
                     onChange={(event) => updateDraft(field, event.target.value)}
                     className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"

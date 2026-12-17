@@ -5,6 +5,7 @@ import {
 } from "../../../lib/api-errors";
 import { isApiResponse, requireApiUser, WRITE_ROLES } from "../../../lib/auth";
 import { getSql } from "../../../lib/db";
+import { isValidPhoneNumber, normalizePhoneNumber } from "../../../lib/phone";
 
 function mapContact(contact) {
   if (!contact) {
@@ -23,7 +24,7 @@ function mapContact(contact) {
     name: contact.name,
     description: contact.description,
     address: contact.address,
-    phone: contact.phone,
+    phone: normalizePhoneNumber(contact.phone),
     email: contact.email,
     mapsUrl: contact.mapsUrl,
     officeHours: contact.officeHours,
@@ -89,7 +90,7 @@ export async function PUT(request) {
     name: typeof body.name === "string" ? body.name.trim() : "",
     description: typeof body.description === "string" ? body.description.trim() : "",
     address: typeof body.address === "string" ? body.address.trim() : "",
-    phone: typeof body.phone === "string" ? body.phone.trim() : "",
+    phone: normalizePhoneNumber(typeof body.phone === "string" ? body.phone.trim() : ""),
     email: typeof body.email === "string" ? body.email.trim().toLowerCase() : "",
     mapsUrl: typeof body.mapsUrl === "string" ? body.mapsUrl.trim() : "",
     officeHours: typeof body.officeHours === "string" ? body.officeHours.trim() : "",
@@ -97,6 +98,10 @@ export async function PUT(request) {
 
   if (!contact.name) {
     return invalidInputResponse("Nama lembaga wajib diisi.");
+  }
+
+  if (typeof body.phone === "string" && body.phone.trim() && !isValidPhoneNumber(contact.phone)) {
+    return invalidInputResponse("Nomor telepon tidak valid. Gunakan 8-15 digit dengan kode negara.");
   }
 
   if (contact.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)) {

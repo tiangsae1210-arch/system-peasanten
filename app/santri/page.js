@@ -109,6 +109,11 @@ function normalizeStatus(value) {
   return "";
 }
 
+function getRoomNumber(value) {
+  const match = value.trim().match(/(\d+)\s*$/);
+  return match ? String(Number(match[1])) : "";
+}
+
 function getStudentInitials(name) {
   return name
     .trim()
@@ -134,6 +139,7 @@ export default function Santri() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("Semua");
   const [levelFilter, setLevelFilter] = useState("Semua");
+  const [roomFilter, setRoomFilter] = useState("Semua");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingNis, setEditingNis] = useState(null);
   const [formStudent, setFormStudent] = useState(emptyStudent);
@@ -157,10 +163,12 @@ export default function Santri() {
       const matchesStatus =
         statusFilter === "Semua" || student.status === statusFilter;
       const matchesLevel = levelFilter === "Semua" || student.level === levelFilter;
+      const matchesRoom =
+        roomFilter === "Semua" || getRoomNumber(student.room) === roomFilter;
 
-      return matchesSearch && matchesStatus && matchesLevel;
+      return matchesSearch && matchesStatus && matchesLevel && matchesRoom;
     });
-  }, [levelFilter, search, statusFilter, students]);
+  }, [levelFilter, roomFilter, search, statusFilter, students]);
 
   function openStudentForm(student) {
     if (!canEdit) {
@@ -521,6 +529,25 @@ export default function Santri() {
                   <option>Semua</option>
                   <option>MTs</option>
                   <option>MA</option>
+                </select>
+                <ChevronDown
+                  size={14}
+                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500"
+                />
+              </label>
+              <label className="relative">
+                <span className="sr-only">Filter kamar</span>
+                <select
+                  value={roomFilter}
+                  onChange={(event) => setRoomFilter(event.target.value)}
+                  className="w-full appearance-none rounded-lg border border-slate-200 bg-white py-2.5 pl-3 pr-9 text-xs text-slate-700 outline-none focus:border-emerald-500 sm:w-36"
+                >
+                  <option value="Semua">Semua kamar</option>
+                  {Array.from({ length: 8 }, (_, index) => String(index + 1)).map((room) => (
+                    <option key={room} value={room}>
+                      Kamar {room}
+                    </option>
+                  ))}
                 </select>
                 <ChevronDown
                   size={14}

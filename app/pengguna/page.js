@@ -7,6 +7,7 @@ import { Pencil, Plus, Shield, Trash2, UserRound, Users, X } from "lucide-react"
 
 export default function PenggunaPage() {
   const [users, setUsers] = useState([]);
+  const [currentUserId, setCurrentUserId] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("user");
@@ -24,9 +25,10 @@ export default function PenggunaPage() {
     let active = true;
 
     apiRequest("/api/users")
-      .then(({ users: loadedUsers }) => {
+      .then(({ users: loadedUsers, currentUserId: loadedCurrentUserId }) => {
         if (active) {
           setUsers(loadedUsers);
+          setCurrentUserId(loadedCurrentUserId);
         }
       })
       .catch((loadError) => {
@@ -257,17 +259,19 @@ export default function PenggunaPage() {
                           </span>
                         </td>
                         <td className="px-5 py-3 text-right">
-                          {!isSuperadmin && (
+                          {(!isSuperadmin || user.id !== currentUserId) && (
                             <div className="inline-flex items-center justify-end gap-1">
-                              <button
-                                type="button"
-                                onClick={() => beginEdit(user)}
-                                aria-label={`Edit akun ${user.username}`}
-                                title="Edit akun"
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700"
-                              >
-                                <Pencil size={15} />
-                              </button>
+                              {!isSuperadmin && (
+                                <button
+                                  type="button"
+                                  onClick={() => beginEdit(user)}
+                                  aria-label={`Edit akun ${user.username}`}
+                                  title="Edit akun"
+                                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700"
+                                >
+                                  <Pencil size={15} />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => void deleteUser(user)}

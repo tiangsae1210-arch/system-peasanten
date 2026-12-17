@@ -32,7 +32,7 @@ export async function GET() {
       ORDER BY created_at ASC
     `;
 
-    return Response.json({ users });
+    return Response.json({ users, currentUserId: user.id });
   } catch (error) {
     return apiErrorResponse(error, "Failed to fetch users");
   }

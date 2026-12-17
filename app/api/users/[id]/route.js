@@ -106,13 +106,22 @@ export async function DELETE(_request, { params }) {
     const [deletedUser] = await sql`
       DELETE FROM users
       WHERE id = ${id}::uuid
-        AND role <> 'superadmin'
+        AND (
+          role <> 'superadmin'
+          OR EXISTS (
+            SELECT 1
+            FROM users AS remaining_superadmin
+            WHERE remaining_superadmin.role = 'superadmin'
+              AND remaining_superadmin.is_active = TRUE
+              AND remaining_superadmin.id <> ${id}::uuid
+          )
+        )
       RETURNING id
     `;
 
     if (!deletedUser) {
       return Response.json(
-        { error: "Pengguna tidak ditemukan atau tidak dapat dihapus." },
+        { error: "Pengguna tidak ditemukan atau superadmin aktif terakhir tidak dapat dihapus." },
         { status: 404 },
       );
     }
